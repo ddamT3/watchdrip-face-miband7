@@ -191,14 +191,12 @@ function openSettingsMenu() {
 
     const diagnostic = hmUI.createWidget(hmUI.widget.TEXT, {
         x: 16, y: 12, w: 160, h: 48,
-        text: "R04 READY", text_size: 20, color: 0xffffff,
+        text: "R05 READY", text_size: 17, color: 0xffffff,
         align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V
     });
     settingsMenuWidgets.push(diagnostic);
-    let presses = 0;
-    createSettingsMenuButton(70, "Probe", () => {
-        presses++;
-        diagnostic.setProperty(hmUI.prop.TEXT, "PRESS " + presses);
+    createSettingsMenuButton(70, "CONTROL", () => {
+        diagnostic.setProperty(hmUI.prop.TEXT, watchdrip ? watchdrip.getControlTrace() : "NO SERVICE");
     });
     createSettingsMenuButton(160, "Light", () => {
         hmApp.startApp({
