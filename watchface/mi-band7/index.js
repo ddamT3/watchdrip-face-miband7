@@ -1,5 +1,4 @@
 //import {DebugText} from "../../shared/debug";
-import {MessageBuilder} from "../../shared/message";
 import {Watchdrip} from "../../utils/watchdrip/watchdrip";
 import {WatchdripData} from "../../utils/watchdrip/watchdrip-data";
 import {getGlobal} from "../../shared/global";
@@ -42,8 +41,6 @@ let globalNS, progressTimer, progressAngle, screenType, graphLoadTimer;
 let watchdrip;
 let settingsMenuWidgets = [];
 let settingsMenuOpen = false;
-let probeBusy = false;
-let probeCancel = null;
 
 export const logger = Logger.getLogger("timer-page");
 
@@ -139,7 +136,6 @@ function mergeStyles(styleObj1, styleObj2, styleObj3 = {}) {
 }
 
 function closeSettingsMenu() {
-    if (probeCancel) probeCancel();
     settingsMenuOpen = false;
     settingsMenuWidgets.forEach((widget) => {
         widget.setProperty(hmUI.prop.VISIBLE, false);
@@ -160,7 +156,7 @@ function createSettingsMenuButton(y, text, clickFunc) {
         normal_color: 0x202020,
         press_color: 0x404040,
         text: text,
-        text_size: 22,
+        text_size: 28,
         color: 0xffffff,
         click_func: clickFunc
     });
@@ -193,74 +189,33 @@ function openSettingsMenu() {
         click_func: () => {}
     }));
 
-    function startProbe(appId, widget) {
-        if (probeBusy) return;
-        probeBusy = true;
-        const nonce = String(Date.now());
-        const self = appId === "48972";
-        let phase = "CONNECT";
-        let done = false;
-        let ticks = 0;
-        let watchdog;
-        let probe;
-        const display = (label) => {
-            widget.setProperty(hmUI.prop.MORE, {text: label});
-        };
-        const finish = (label) => {
-            if (done) return;
-            done = true;
-            probeBusy = false;
-            display(label);
-            if (watchdog != null) timer.stopTimer(watchdog);
-            probeCancel = null;
-            try { if (probe) probe.disConnect(); } catch(e) {}
-        };
-        probeCancel = () => finish("CANCEL");
-        const stage = (name) => { phase = name; ticks = 0; display(name+"..."); };
-        try {
-            stage("CONNECT");
-            watchdog = timer.createTimer(1000, 1000, () => {
-                if (done) return;
-                ticks++;
-                if (ticks >= 15) finish(phase+" TIME");
-                else display(phase+" "+ticks);
-            }, {});
-            probe = new MessageBuilder({appId});
-            probe.connect();
-            if (probe.connectStatus() === false) { finish("BLE FAIL"); return; }
-            stage("SHAKE");
-            probe.waitingShakePromise.then(() => {
-                if (done) return;
-                stage("REPLY");
-                const req = self ? {method:"standalone_ping",nonce} : {method:"CMD_GET_INFO",params:"graph=1"};
-                return probe.request(req,{timeout:10000}).then(reply => {
-                    if (done) return;
-                    const r = reply && reply.result;
-                    if (!self) {
-                        let data;
-                        try { data = typeof r === "string" ? JSON.parse(r) : r; } catch(e) {}
-                        finish(data && data.bg && data.bg.time && data.bg.val != null ? "CTRL PASS" : "CTRL DATA");
-                        return;
-                    }
-                    if (!r || r.marker !== "WD-48972-R01" || r.nonce !== nonce || r.ok !== true) { finish("SELF DATA"); return; }
-                    stage("HTTP");
-                    return probe.request({method:"standalone_http",nonce},{timeout:10000}).then(reply => {
-                        if (done) return;
-                        const r = reply && reply.result;
-                        finish(r && r.marker === "WD-48972-R01" && r.nonce === nonce && r.ok === true ? "SELF PASS" : "HTTP FAIL");
-                    });
-                });
-            }).catch(() => finish(phase+" ERR"));
-        } catch(e) { finish(phase+" ERR"); }
-    }
-    createSettingsMenuButton(55, "CONTROL", () => startProbe("28962", settingsMenuWidgets[1]));
-    createSettingsMenuButton(155, "SELF", () => startProbe("48972", settingsMenuWidgets[2]));
-    createSettingsMenuButton(255, "Test", () => {
+    const diagnostic = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 16, y: 12, w: 160, h: 48,
+        text: "R04 READY", text_size: 20, color: 0xffffff,
+        align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V
+    });
+    settingsMenuWidgets.push(diagnostic);
+    let presses = 0;
+    createSettingsMenuButton(70, "Probe", () => {
+        presses++;
+        diagnostic.setProperty(hmUI.prop.TEXT, "PRESS " + presses);
+    });
+    createSettingsMenuButton(160, "Light", () => {
+        hmApp.startApp({
+            url: "Settings_lightAdjustScreen",
+            native: true
+        });
+    });
+
+    createSettingsMenuButton(250, "Test", () => {
         toggleWatchfaceTestMode();
         closeSettingsMenu();
-        if (watchdrip) watchdrip.refreshAfterTestModeChange();
+        if (watchdrip) {
+            watchdrip.refreshAfterTestModeChange();
+        }
     });
-    createSettingsMenuButton(355, "Back", closeSettingsMenu);
+
+    createSettingsMenuButton(340, "Back", closeSettingsMenu);
 }
 
 /*function updatexDripGroupWidgets(textWidget, editType, watchdripData) {
@@ -612,7 +567,6 @@ align_h: hmUI.align.CENTER_H,
     },
        onDestroy() {
            logger.log("wf on destroy invoke");
-           if (probeCancel) probeCancel();
            settingsMenuWidgets = [];
            settingsMenuOpen = false;
            if (graphLoadTimer) {
