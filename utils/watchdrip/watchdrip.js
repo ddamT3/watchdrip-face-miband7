@@ -511,6 +511,8 @@ export class Watchdrip {
     }
 
     fetchInfo() {
+        // R02: isolate manual probe from normal transport.
+        if (!isWatchfaceTestMode()) return;
         //debug.log("fetchInfo");
 
         // MOCK WATCHDRIP fetchInfo
