@@ -191,21 +191,21 @@ function openSettingsMenu() {
 
     const diagnostic = hmUI.createWidget(hmUI.widget.TEXT, {
         x: 16, y: 12, w: 160, h: 48,
-        text: "R05 READY", text_size: 17, color: 0xffffff,
+        text: "R06 READY", text_size: 17, color: 0xffffff,
         align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V
     });
     settingsMenuWidgets.push(diagnostic);
     createSettingsMenuButton(70, "CONTROL", () => {
         diagnostic.setProperty(hmUI.prop.TEXT, watchdrip ? watchdrip.getControlTrace() : "NO SERVICE");
     });
-    createSettingsMenuButton(160, "Light", () => {
-        hmApp.startApp({
-            url: "Settings_lightAdjustScreen",
-            native: true
+    createSettingsMenuButton(160, "SELF", () => {
+        if (watchdrip) watchdrip.runSelfProbe(label => {
+            if (settingsMenuOpen) diagnostic.setProperty(hmUI.prop.TEXT, label);
         });
     });
 
     createSettingsMenuButton(250, "Test", () => {
+        if (watchdrip && watchdrip.selfCancel) return;
         toggleWatchfaceTestMode();
         closeSettingsMenu();
         if (watchdrip) {
