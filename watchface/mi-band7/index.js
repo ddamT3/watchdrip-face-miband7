@@ -191,7 +191,7 @@ function openSettingsMenu() {
 
     const diagnostic = hmUI.createWidget(hmUI.widget.TEXT, {
         x: 16, y: 12, w: 160, h: 48,
-        text: "R07 READY", text_size: 17, color: 0xffffff,
+        text: "R08 READY", text_size: 17, color: 0xffffff,
         align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V
     });
     settingsMenuWidgets.push(diagnostic);
