@@ -184,6 +184,8 @@ export class Watchdrip {
         this.updatingData = false;
         this.intervalTimer = null;
         this.firstRun = true;
+        this.controlTrace = 'IDLE';
+        this.controlTraceAt = Date.now();
         this.resumeCall = false;
         /*
         typeof Graph
@@ -349,6 +351,15 @@ export class Watchdrip {
                 this.handleRareCases();
             }
         }
+    }
+
+    traceControl(stage) {
+        this.controlTrace = stage;
+        this.controlTraceAt = Date.now();
+    }
+
+    getControlTrace() {
+        return this.controlTrace + ' ' + Math.max(0, Math.floor((Date.now()-this.controlTraceAt)/1000)) + 's';
     }
 
     //connect watch with side app
@@ -518,8 +529,10 @@ export class Watchdrip {
             this.updateMockWidgets();
             return;
         }
+        this.traceControl('START');
         this.resetLastUpdate();
         if (this.isAppFetch()) {
+            this.traceControl('APP FETCH');
             gotoSubpage('update', {
                     params: WATCHDRIP_ALARM_CONFIG_DEFAULTS
                 },
@@ -527,15 +540,21 @@ export class Watchdrip {
             return;
         }
 
+        this.traceControl('CONNECT');
         this.initConnection();
 
         if (messageBuilder.connectStatus() === false) {
-            //debug.log("No BT Connection");
+            this.traceControl('BLE FAIL');
             return;
         }
         this.updatingData = true;
         this.updateStart();
         var params = WATCHDRIP_ALARM_CONFIG_DEFAULTS.fetchParams;
+        this.traceControl('SHAKE');
+        const traceBuilder = messageBuilder;
+        traceBuilder.waitingShakePromise.then(() => {
+            if (messageBuilder === traceBuilder && this.updatingData && this.controlTrace === 'SHAKE') this.traceControl('REPLY');
+        });
         messageBuilder
             .request({
                 method: Commands.getInfo,
@@ -544,7 +563,7 @@ export class Watchdrip {
                 timeout: 5000
             })
             .then((data) => {
-                //debug.log("received data");
+                this.traceControl('RECEIVED');
                 if (isWatchfaceTestMode()) {
                     this.readInfo();
                     this.updateWidgets();
@@ -553,6 +572,7 @@ export class Watchdrip {
                 let {result: info = {}} = data;
                 try {
                     if (info.error) {
+                        this.traceControl('SIDE ERROR');
                         //debug.log("Error");
                         //debug.log(info);
                         return;
@@ -565,12 +585,13 @@ export class Watchdrip {
                     this.watchdripData.updateTimeDiff();
                     dataInfo = null;
                     this.updateWidgets();
+                    this.traceControl('CTRL PASS');
                 } catch (e) {
-                    //debug.log("fetchInfo error:" + e);
+                    this.traceControl('DATA ERROR');
                 }
             })
             .catch((error) => {
-                //debug.log("fetch error:" + error);
+                this.traceControl('REQ ERROR');
             })
             .finally(() => {
                 this.updatingData = false;
