@@ -27,3 +27,6 @@ User reported SHAKE TIME after screen off/wake interruptions, and normal CGM upd
 
 ## R07 hardware result / R08 implementation
 User reported uninterrupted display for 30 seconds, SHAKE TIME, then immediate display off. No PING or HTTP evidence. R08 0.1.7 adds device:os.ble to existing permissions, retains API target 1.0.0, protocol, timeout and normal acquisition; only diagnostic revision label and package version additionally change. Permission effect is a hypothesis, not proof of watchface app-side support. Keep companion installed. Build and hardware verification pending. Main unchanged.
+
+## R08 hardware result / R09 implementation
+User reported SHAKE TIME on R08. R09 0.1.8 retains BLE permission and changes API target only to 1.0.1 (compatible/minVersion remain 1.0.0), plus version and diagnostic label. No transport or graphics changes. Build and device test pending. If handshake still fails, investigate Zepp runtime logs rather than extending timeout. Main unchanged.
