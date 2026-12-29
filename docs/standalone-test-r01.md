@@ -9,3 +9,9 @@ R01 black screen reported; R02 restored original renderer, manual probe, automat
 
 ## R04 baseline recovery
 R03 CONTROL and SELF visible but no observable action reported. R04 restores main acquisition, companion ID 28962 and original app-side stub. Experimental package ID 48972 retained; version 0.1.3/code 4. Original face renderer plus Settings diagnostic TEXT widget R04 READY and Probe button incrementing PRESS n. No experimental BLE requests. Verify fresh real CGM sample across 300-second cadence, then Probe increments, Light/Test/Back. Main untouched. Build and device verification pending; distinct package identity may affect runtime behavior.
+
+## R04 hardware acceptance — 2026-12-29
+User-reported Mi Band 7 results (no independent device logs): initial real CGM acquisition did not resume; after band reboot data resumed (Test 1 PASS after reboot). Settings and Probe diagnostic behaved as expected, including PRESS 1 through PRESS 3 (Test 2 PASS). R04 baseline accepted for incremental diagnostic development, not as evidence of reliable recovery or autonomous app-side support. Initial acquisition/recovery failure remains OPEN; exact cause unknown. No miniapp removal authorized by this result.
+
+## R05 plan (not implemented)
+Preserve R04 real CGM acquisition through companion 28962 and original graphics. Reuse validated separate TEXT diagnostic. First instrument existing companion communication without opening a competing BLE session; distinguish connection, handshake, response and timeout. Only after positive control, introduce an isolated SELF probe to 48972 with explicit ownership/cleanup and restore normal acquisition afterward. Validate timer and error display, then marker/nonce and HTTP. Keep original miniapp installed until positive autonomous evidence. No claim of autonomous support yet.
