@@ -245,6 +245,7 @@ export class Watchdrip {
     }
 
     startDataUpdates() {
+        if (this.selfCancel) return;
         if (this.intervalTimer != null) return; //already started
         //this.checkUpdates();
         let interval = this.getTimerUpdateInterval();
@@ -297,6 +298,7 @@ export class Watchdrip {
     }
 
     checkUpdates() {
+        if (this.selfCancel) return;
         //debug.log("checkUpdates");
         if (this.checkConfigUpdate()) {
             return; //restart
@@ -353,6 +355,55 @@ export class Watchdrip {
         }
     }
 
+    runSelfProbe(report) {
+        if (this.selfCancel || this.updatingData || this.isAppFetch() || isWatchfaceTestMode() || !this.resumeCall) {
+            report("BUSY / MODE"); return;
+        }
+        let probe, watchdog, done = false, phase = "CONNECT", ticks = 0;
+        const nonce = String(Date.now());
+        const finish = (label, resume = true) => {
+            if (done) return;
+            done = true;
+            this.selfCancel = null;
+            try { if (watchdog != null) timer.stopTimer(watchdog); } catch(e) {}
+            try { if (probe) probe.disConnect(); } catch(e) {}
+            try { report(label); } catch(e) {}
+            if (resume && this.resumeCall) this.startDataUpdates();
+        };
+        this.selfCancel = () => finish("CANCEL", false);
+        const stage = (name) => { phase = name; ticks = 0; report(name); };
+        try {
+            this.stopDataUpdates();
+            this.dropConnection();
+            stage("CONNECT");
+            watchdog = timer.createTimer(1000, 1000, () => {
+                if (done) return;
+                ticks++;
+                if (ticks >= 15) finish(phase+" TIME");
+                else report(phase+" "+ticks);
+            }, {});
+            probe = new MessageBuilder({appId:"48972"});
+            probe.connect();
+            if (probe.connectStatus() === false) { finish("BLE FAIL"); return; }
+            stage("SHAKE");
+            probe.waitingShakePromise.then(() => {
+                if (done) return;
+                stage("REPLY");
+                return probe.request({method:"standalone_ping",nonce},{timeout:10000}).then(reply => {
+                    if (done) return;
+                    const r = reply && reply.result;
+                    if (!r || r.marker !== "WD-48972-R01" || r.nonce !== nonce || r.ok !== true) { finish("PING DATA"); return; }
+                    stage("HTTP");
+                    return probe.request({method:"standalone_http",nonce},{timeout:10000}).then(reply => {
+                        if (done) return;
+                        const r = reply && reply.result;
+                        finish(r && r.marker === "WD-48972-R01" && r.nonce === nonce && r.ok === true ? "SELF PASS" : "HTTP FAIL");
+                    });
+                });
+            }).catch(() => finish(phase+" ERR"));
+        } catch(e) { finish(phase+" ERR"); }
+    }
+
     traceControl(stage) {
         this.controlTrace = stage;
         this.controlTraceAt = Date.now();
@@ -404,6 +455,7 @@ export class Watchdrip {
 
     /*Callback which is called  when watchface deactivating (not visible)*/
     widgetDelegateCallbackPauseCall() {
+        if (this.selfCancel) this.selfCancel();
         //debug.log("pause_call");
         this.stopDataUpdates();
         this.resumeCall = false;
@@ -522,6 +574,7 @@ export class Watchdrip {
     }
 
     fetchInfo() {
+        if (this.selfCancel) return;
         //debug.log("fetchInfo");
 
         // MOCK WATCHDRIP fetchInfo
@@ -718,6 +771,7 @@ export class Watchdrip {
     }
 
     destroy() {
+        if (this.selfCancel) this.selfCancel();
         this.stopDataUpdates();
         this.dropConnection();
     }
