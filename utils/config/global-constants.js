@@ -1,6 +1,6 @@
 import {ALARM_UPDATE_INTERVAL} from "./constants";
 
-export const WATCHDRIP_APP_ID = "28962";
+export const WATCHDRIP_APP_ID = "48972";
 
 export const WF_INFO = "watchdrip_info";
 export const WF_INFO_LAST_UPDATE = "watchdrip_info_last";
