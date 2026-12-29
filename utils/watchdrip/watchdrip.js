@@ -359,7 +359,7 @@ export class Watchdrip {
         if (this.selfCancel || this.updatingData || this.isAppFetch() || isWatchfaceTestMode() || !this.resumeCall) {
             report("BUSY / MODE"); return;
         }
-        let probe, watchdog, done = false, phase = "CONNECT", ticks = 0;
+        let probe, watchdog, done = false, phase = "CONNECT", ticks = 0, bright = false;
         const nonce = String(Date.now());
         const finish = (label, resume = true) => {
             if (done) return;
@@ -367,19 +367,23 @@ export class Watchdrip {
             this.selfCancel = null;
             try { if (watchdog != null) timer.stopTimer(watchdog); } catch(e) {}
             try { if (probe) probe.disConnect(); } catch(e) {}
+            try { if (bright) hmSetting.setBrightScreenCancel(); } catch(e) {}
             try { report(label); } catch(e) {}
             if (resume && this.resumeCall) this.startDataUpdates();
         };
         this.selfCancel = () => finish("CANCEL", false);
         const stage = (name) => { phase = name; ticks = 0; report(name); };
         try {
+            if (typeof hmSetting.setBrightScreen !== "function" || typeof hmSetting.setBrightScreenCancel !== "function") { finish("LIGHT API"); return; }
+            bright = hmSetting.setBrightScreen(75) === 0;
+            if (!bright) { finish("LIGHT FAIL"); return; }
             this.stopDataUpdates();
             this.dropConnection();
             stage("CONNECT");
             watchdog = timer.createTimer(1000, 1000, () => {
                 if (done) return;
                 ticks++;
-                if (ticks >= 15) finish(phase+" TIME");
+                if (ticks >= (phase === "SHAKE" ? 30 : 15)) finish(phase+" TIME");
                 else report(phase+" "+ticks);
             }, {});
             probe = new MessageBuilder({appId:"48972"});
