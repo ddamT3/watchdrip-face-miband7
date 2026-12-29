@@ -1,18 +1,20 @@
 {
   "configVersion": "v2",
   "app": {
-    "appId": 48971,
-		"appName": "WD CGM Face",
+    "appId": 48972,
+    "appName": "WD Standalone Test",
     "appType": "watchface",
     "version": {
-      "code": 2,
-      "name": "1.0.2"
+      "code": 1,
+      "name": "0.1.0"
     },
     "vender": "nimrod100",
     "description": "miband7 Watchdrip Classic",
     "icon": "images/preview.png"
   },
-  "permissions": ["gps"],
+  "permissions": [
+    "gps"
+  ],
   "runtime": {
     "apiVersion": {
       "compatible": "1.0.0",
@@ -80,10 +82,9 @@
   },
   "i18n": {
     "en-US": {
-      "name": "Timer"
+      "name": "WD Standalone Test"
     }
   },
   "defaultLanguage": "en-US",
   "debug": true
 }
-
