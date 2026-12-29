@@ -1,4 +1,5 @@
 //import {DebugText} from "../../shared/debug";
+import {MessageBuilder} from "../../shared/message";
 import {Watchdrip} from "../../utils/watchdrip/watchdrip";
 import {WatchdripData} from "../../utils/watchdrip/watchdrip-data";
 import {getGlobal} from "../../shared/global";
@@ -41,6 +42,7 @@ let globalNS, progressTimer, progressAngle, screenType, graphLoadTimer;
 let watchdrip;
 let settingsMenuWidgets = [];
 let settingsMenuOpen = false;
+let probeBusy = false;
 
 export const logger = Logger.getLogger("timer-page");
 
@@ -205,6 +207,44 @@ function openSettingsMenu() {
     });
 
     createSettingsMenuButton(336, "Back", closeSettingsMenu);
+    createSettingsMenuButton(415, "Probe", () => {
+        const widget = settingsMenuWidgets[settingsMenuWidgets.length - 1];
+        if (probeBusy) return;
+        probeBusy = true;
+        const nonce = String(Date.now());
+        let phase = "PING";
+        let finished = false;
+        let deadline;
+        let probe;
+        const finish = (label) => {
+            if (finished) return;
+            finished = true;
+            probeBusy = false;
+            if (deadline != null) globalNS.clearTimeout(deadline);
+            try { if (probe) probe.disConnect(); } catch(e) {}
+            if (settingsMenuOpen) widget.setProperty(hmUI.prop.TEXT, label);
+        };
+        widget.setProperty(hmUI.prop.TEXT, "PING...");
+        try {
+            probe = new MessageBuilder({appId:"48972"});
+            deadline = globalNS.setTimeout(() => finish(phase+" FAIL"), 15000);
+            probe.connect();
+            probe.request({method:"standalone_ping",nonce},{timeout:5000}).then(reply => {
+                if (finished) return;
+                const r = reply && reply.result;
+                if (!r || r.marker !== "WD-48972-R01" || r.nonce !== nonce || r.ok !== true) { finish("PING FAIL"); return; }
+                phase = "HTTP";
+                if (settingsMenuOpen) widget.setProperty(hmUI.prop.TEXT,"HTTP...");
+                globalNS.clearTimeout(deadline);
+                deadline = globalNS.setTimeout(() => finish("HTTP FAIL"),15000);
+                return probe.request({method:"standalone_http",nonce},{timeout:10000}).then(reply => {
+                    if (finished) return;
+                    const r = reply && reply.result;
+                    finish(r && r.marker === "WD-48972-R01" && r.nonce === nonce && r.ok === true ? "BOTH PASS" : "HTTP FAIL");
+                });
+            }).catch(() => finish(phase+" FAIL"));
+        } catch(e) { finish(phase+" FAIL"); }
+    });
 }
 
 /*function updatexDripGroupWidgets(textWidget, editType, watchdripData) {
