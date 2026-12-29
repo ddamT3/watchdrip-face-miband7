@@ -15,3 +15,6 @@ User-reported Mi Band 7 results (no independent device logs): initial real CGM a
 
 ## R05 plan (not implemented)
 Preserve R04 real CGM acquisition through companion 28962 and original graphics. Reuse validated separate TEXT diagnostic. First instrument existing companion communication without opening a competing BLE session; distinguish connection, handshake, response and timeout. Only after positive control, introduce an isolated SELF probe to 48972 with explicit ownership/cleanup and restore normal acquisition afterward. Validate timer and error display, then marker/nonce and HTTP. Keep original miniapp installed until positive autonomous evidence. No claim of autonomous support yet.
+
+## R05 implementation — 0.1.4
+Passive observation of existing companion acquisition: trace stage and elapsed seconds, CONTROL reads snapshot on validated TEXT widget. IDLE, START, CONNECT, BLE FAIL, SHAKE, REPLY, RECEIVED, SIDE ERROR, DATA ERROR, REQ ERROR, CTRL PASS, APP FETCH. No second BLE session, no forced request, no autonomous probe. CTRL PASS denotes existing data processing path completed, not independently validated fresh sample. SHAKE/REPLY elapsed time is observational, not a new timeout or recovery mechanism. Existing lifecycle and scheduling issues remain. Build/device tests pending. Main unchanged.
