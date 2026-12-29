@@ -43,6 +43,7 @@ let watchdrip;
 let settingsMenuWidgets = [];
 let settingsMenuOpen = false;
 let probeBusy = false;
+let probeCancel = null;
 
 export const logger = Logger.getLogger("timer-page");
 
@@ -138,6 +139,7 @@ function mergeStyles(styleObj1, styleObj2, styleObj3 = {}) {
 }
 
 function closeSettingsMenu() {
+    if (probeCancel) probeCancel();
     settingsMenuOpen = false;
     settingsMenuWidgets.forEach((widget) => {
         widget.setProperty(hmUI.prop.VISIBLE, false);
@@ -158,7 +160,7 @@ function createSettingsMenuButton(y, text, clickFunc) {
         normal_color: 0x202020,
         press_color: 0x404040,
         text: text,
-        text_size: 28,
+        text_size: 22,
         color: 0xffffff,
         click_func: clickFunc
     });
@@ -191,60 +193,74 @@ function openSettingsMenu() {
         click_func: () => {}
     }));
 
-    createSettingsMenuButton(82, "Light", () => {
-        hmApp.startApp({
-            url: "Settings_lightAdjustScreen",
-            native: true
-        });
-    });
-
-    createSettingsMenuButton(209, "Test", () => {
-        toggleWatchfaceTestMode();
-        closeSettingsMenu();
-        if (watchdrip) {
-            watchdrip.refreshAfterTestModeChange();
-        }
-    });
-
-    createSettingsMenuButton(336, "Back", closeSettingsMenu);
-    createSettingsMenuButton(415, "Probe", () => {
-        const widget = settingsMenuWidgets[settingsMenuWidgets.length - 1];
+    function startProbe(appId, widget) {
         if (probeBusy) return;
         probeBusy = true;
         const nonce = String(Date.now());
-        let phase = "PING";
-        let finished = false;
-        let deadline;
+        const self = appId === "48972";
+        let phase = "CONNECT";
+        let done = false;
+        let ticks = 0;
+        let watchdog;
         let probe;
-        const finish = (label) => {
-            if (finished) return;
-            finished = true;
-            probeBusy = false;
-            if (deadline != null) globalNS.clearTimeout(deadline);
-            try { if (probe) probe.disConnect(); } catch(e) {}
-            if (settingsMenuOpen) widget.setProperty(hmUI.prop.TEXT, label);
+        const display = (label) => {
+            widget.setProperty(hmUI.prop.MORE, {text: label});
         };
-        widget.setProperty(hmUI.prop.TEXT, "PING...");
+        const finish = (label) => {
+            if (done) return;
+            done = true;
+            probeBusy = false;
+            display(label);
+            if (watchdog != null) timer.stopTimer(watchdog);
+            probeCancel = null;
+            try { if (probe) probe.disConnect(); } catch(e) {}
+        };
+        probeCancel = () => finish("CANCEL");
+        const stage = (name) => { phase = name; ticks = 0; display(name+"..."); };
         try {
-            probe = new MessageBuilder({appId:"48972"});
-            deadline = globalNS.setTimeout(() => finish(phase+" FAIL"), 15000);
+            stage("CONNECT");
+            watchdog = timer.createTimer(1000, 1000, () => {
+                if (done) return;
+                ticks++;
+                if (ticks >= 15) finish(phase+" TIME");
+                else display(phase+" "+ticks);
+            }, {});
+            probe = new MessageBuilder({appId});
             probe.connect();
-            probe.request({method:"standalone_ping",nonce},{timeout:5000}).then(reply => {
-                if (finished) return;
-                const r = reply && reply.result;
-                if (!r || r.marker !== "WD-48972-R01" || r.nonce !== nonce || r.ok !== true) { finish("PING FAIL"); return; }
-                phase = "HTTP";
-                if (settingsMenuOpen) widget.setProperty(hmUI.prop.TEXT,"HTTP...");
-                globalNS.clearTimeout(deadline);
-                deadline = globalNS.setTimeout(() => finish("HTTP FAIL"),15000);
-                return probe.request({method:"standalone_http",nonce},{timeout:10000}).then(reply => {
-                    if (finished) return;
+            if (probe.connectStatus() === false) { finish("BLE FAIL"); return; }
+            stage("SHAKE");
+            probe.waitingShakePromise.then(() => {
+                if (done) return;
+                stage("REPLY");
+                const req = self ? {method:"standalone_ping",nonce} : {method:"CMD_GET_INFO",params:"graph=1"};
+                return probe.request(req,{timeout:10000}).then(reply => {
+                    if (done) return;
                     const r = reply && reply.result;
-                    finish(r && r.marker === "WD-48972-R01" && r.nonce === nonce && r.ok === true ? "BOTH PASS" : "HTTP FAIL");
+                    if (!self) {
+                        let data;
+                        try { data = typeof r === "string" ? JSON.parse(r) : r; } catch(e) {}
+                        finish(data && data.bg && data.bg.time && data.bg.val != null ? "CTRL PASS" : "CTRL DATA");
+                        return;
+                    }
+                    if (!r || r.marker !== "WD-48972-R01" || r.nonce !== nonce || r.ok !== true) { finish("SELF DATA"); return; }
+                    stage("HTTP");
+                    return probe.request({method:"standalone_http",nonce},{timeout:10000}).then(reply => {
+                        if (done) return;
+                        const r = reply && reply.result;
+                        finish(r && r.marker === "WD-48972-R01" && r.nonce === nonce && r.ok === true ? "SELF PASS" : "HTTP FAIL");
+                    });
                 });
-            }).catch(() => finish(phase+" FAIL"));
-        } catch(e) { finish(phase+" FAIL"); }
+            }).catch(() => finish(phase+" ERR"));
+        } catch(e) { finish(phase+" ERR"); }
+    }
+    createSettingsMenuButton(55, "CONTROL", () => startProbe("28962", settingsMenuWidgets[1]));
+    createSettingsMenuButton(155, "SELF", () => startProbe("48972", settingsMenuWidgets[2]));
+    createSettingsMenuButton(255, "Test", () => {
+        toggleWatchfaceTestMode();
+        closeSettingsMenu();
+        if (watchdrip) watchdrip.refreshAfterTestModeChange();
     });
+    createSettingsMenuButton(355, "Back", closeSettingsMenu);
 }
 
 /*function updatexDripGroupWidgets(textWidget, editType, watchdripData) {
@@ -596,6 +612,7 @@ align_h: hmUI.align.CENTER_H,
     },
        onDestroy() {
            logger.log("wf on destroy invoke");
+           if (probeCancel) probeCancel();
            settingsMenuWidgets = [];
            settingsMenuOpen = false;
            if (graphLoadTimer) {
