@@ -24,3 +24,6 @@ User reported CTRL PASS and automatic CGM updates on R05. R06 0.1.5 restores exp
 
 ## R06 hardware result / R07 implementation
 User reported SHAKE TIME after screen off/wake interruptions, and normal CGM updates resumed without reboot. No PING or HTTP evidence. R07 requests 75 seconds bright screen via documented Zepp OS 1.0 hmSetting.setBrightScreen, requires cancel API and success return, cancels on cleanup; handshake timeout 30 timer ticks, other phases 15. LIGHT API or LIGHT FAIL aborts before changing transport. Watchface-specific support and uninterrupted timing remain unverified. No change to transport protocol or side service; cannot independently distinguish side service startup from missing handshake response. Build and device test pending. Reference https://docs.zepp.com/docs/1.0/reference/device-app-api/hmSetting/setBrightScreen/ .
+
+## R07 hardware result / R08 implementation
+User reported uninterrupted display for 30 seconds, SHAKE TIME, then immediate display off. No PING or HTTP evidence. R08 0.1.7 adds device:os.ble to existing permissions, retains API target 1.0.0, protocol, timeout and normal acquisition; only diagnostic revision label and package version additionally change. Permission effect is a hypothesis, not proof of watchface app-side support. Keep companion installed. Build and hardware verification pending. Main unchanged.
