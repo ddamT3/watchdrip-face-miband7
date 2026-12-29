@@ -5,8 +5,8 @@
     "appName": "WD Standalone Test",
     "appType": "watchface",
     "version": {
-      "code": 6,
-      "name": "0.1.5"
+      "code": 7,
+      "name": "0.1.6"
     },
     "vender": "nimrod100",
     "description": "miband7 Watchdrip Classic",
